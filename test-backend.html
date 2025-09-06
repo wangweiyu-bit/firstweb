@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>后端测试页面</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+        .online { background: #d4edda; color: #155724; }
+        .offline { background: #f8d7da; color: #721c24; }
+        .test-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .test-btn:hover { background: #0056b3; }
+        .response {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 15px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .step {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 后端服务测试</h1>
+        
+        <div id="status" class="status offline">后端服务离线</div>
+        
+        <div class="step">
+            <h3>📋 启动步骤</h3>
+            <ol>
+                <li><strong>安装 Node.js</strong> - 访问 <a href="https://nodejs.org" target="_blank">nodejs.org</a> 下载安装</li>
+                <li><strong>运行启动脚本</strong> - 双击 <code>start-backend.bat</code></li>
+                <li><strong>测试连接</strong> - 点击下面的"检查服务状态"按钮</li>
+            </ol>
+        </div>
+        
+        <div>
+            <h3>🧪 功能测试</h3>
+            <button class="test-btn" onclick="testHealth()">检查服务状态</button>
+            <button class="test-btn" onclick="testAnonPosts()">测试匿名帖子</button>
+            <button class="test-btn" onclick="testCreatePost()">创建测试帖子</button>
+            <button class="test-btn" onclick="testRegister()">测试用户注册</button>
+        </div>
+        
+        <div id="response" class="response" style="display: none;"></div>
+        
+        <div class="step">
+            <h3>💡 提示</h3>
+            <p>如果所有测试都失败，请确保：</p>
+            <ul>
+                <li>Node.js 已正确安装</li>
+                <li>后端服务正在运行 (http://localhost:8080)</li>
+                <li>没有防火墙阻止连接</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        async function testHealth() {
+            const responseDiv = document.getElementById('response');
+            const statusDiv = document.getElementById('status');
+            
+            responseDiv.style.display = 'block';
+            responseDiv.textContent = '正在检查后端服务...';
+            
+            try {
+                const response = await fetch('http://localhost:8080/api/health');
+                if (response.ok) {
+                    const data = await response.json();
+                    responseDiv.textContent = `✅ 后端服务正常运行\n\n状态码: ${response.status}\n响应: ${JSON.stringify(data, null, 2)}`;
+                    statusDiv.textContent = '后端服务在线';
+                    statusDiv.className = 'status online';
+                } else {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+            } catch (error) {
+                responseDiv.textContent = `❌ 后端服务未运行\n\n错误: ${error.message}\n\n请先启动后端服务:\n1. 安装 Node.js\n2. 运行 start-backend.bat\n3. 或手动运行: cd backend && node src/server.js`;
+                statusDiv.textContent = '后端服务离线';
+                statusDiv.className = 'status offline';
+            }
+        }
+        
+        async function testAnonPosts() {
+            const responseDiv = document.getElementById('response');
+            responseDiv.style.display = 'block';
+            responseDiv.textContent = '正在获取匿名帖子...';
+            
+            try {
+                const response = await fetch('http://localhost:8080/api/anon/posts?board=dating&page=1&pageSize=5');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    responseDiv.textContent = `✅ 匿名帖子API正常\n\n状态码: ${response.status}\n帖子数量: ${data.posts ? data.posts.length : 0}\n总页数: ${data.totalPages || 0}\n\n响应数据:\n${JSON.stringify(data, null, 2)}`;
+                } else {
+                    responseDiv.textContent = `❌ API调用失败\n\n状态码: ${response.status}\n错误: ${data.message || '未知错误'}`;
+                }
+            } catch (error) {
+                responseDiv.textContent = `❌ 网络错误\n\n错误: ${error.message}\n\n请确保后端服务正在运行`;
+            }
+        }
+        
+        async function testCreatePost() {
+            const responseDiv = document.getElementById('response');
+            responseDiv.style.display = 'block';
+            responseDiv.textContent = '正在创建测试帖子...';
+            
+            try {
+                const testPost = {
+                    board: 'dating',
+                    title: '测试帖子 - ' + new Date().toLocaleString(),
+                    content: '这是一个通过测试页面创建的帖子',
+                    tags: '测试,后端'
+                };
+                
+                const response = await fetch('http://localhost:8080/api/anon/posts', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Device-Id': 'test-device-' + Date.now()
+                    },
+                    body: JSON.stringify(testPost)
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    responseDiv.textContent = `✅ 帖子创建成功\n\n状态码: ${response.status}\n帖子ID: ${data.id}\n标题: ${data.title}\n\n响应数据:\n${JSON.stringify(data, null, 2)}`;
+                } else {
+                    responseDiv.textContent = `❌ 帖子创建失败\n\n状态码: ${response.status}\n错误: ${data.message || '未知错误'}`;
+                }
+            } catch (error) {
+                responseDiv.textContent = `❌ 网络错误\n\n错误: ${error.message}`;
+            }
+        }
+        
+        async function testRegister() {
+            const responseDiv = document.getElementById('response');
+            responseDiv.style.display = 'block';
+            responseDiv.textContent = '正在测试用户注册...';
+            
+            try {
+                const testUser = {
+                    email: 'test@example.com',
+                    password: 'test123456',
+                    name: '测试用户'
+                };
+                
+                const response = await fetch('http://localhost:8080/api/auth/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(testUser)
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    responseDiv.textContent = `✅ 用户注册成功\n\n状态码: ${response.status}\n用户ID: ${data.user.id}\n邮箱: ${data.user.email}\n审核状态: ${data.user.approved ? '已审核' : '待审核'}\n\n响应数据:\n${JSON.stringify(data, null, 2)}`;
+                } else {
+                    responseDiv.textContent = `❌ 用户注册失败\n\n状态码: ${response.status}\n错误: ${data.message || '未知错误'}`;
+                }
+            } catch (error) {
+                responseDiv.textContent = `❌ 网络错误\n\n错误: ${error.message}`;
+            }
+        }
+        
+        // 页面加载时自动检查状态
+        window.onload = function() {
+            testHealth();
+        };
+    </script>
+</body>
+</html>
